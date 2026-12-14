@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### 2.7.0
+
+- Sieben einstellbare Abrufintervalle, maximal drei gleichzeitige Plananfragen und erneuter Abruf fehlgeschlagener Tage nach fünf Minuten.
+- Lokaler Stundenplan für Neustarts ohne Verbindung. Manuelles Aktualisieren und Wochenwechsel erhalten verfügbare Daten. Der Datenstatus nennt den letzten Fehlertyp.
+- Vorschläge für Lehrerkürzel aus dem Katalog und zwei Schulwochen. Fehlende Kürzel können weiterhin manuell eingegeben werden.
+- Karten und Browser-Tests aus 2.6.9.4 übernommen. Die Warnung vor alten Daten berücksichtigt längere Abrufintervalle.
+- UTF-8 für die Anmeldung und präzisere Fehlermeldungen bei abgewiesenen Zugangsdaten (#42).
+
 ## [2.6.8] - 2026-11-07 (Beta)
 
 ### Added

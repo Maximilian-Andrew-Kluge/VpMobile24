@@ -1,6 +1,8 @@
 """The vpmobile24 integration."""
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import logging
 import shutil
 from datetime import timedelta
@@ -9,13 +11,14 @@ from pathlib import Path
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, CONF_EXCLUDED_SUBJECTS, CONF_CLASS_NAME, CONF_SELECTED_COURSES, CONF_SERVER, DEFAULT_BASE_URL, DOWNLOAD_SERVERS, CONF_DEMO_MODE, VERSION
+from .const import POLL_DEFAULTS, DOMAIN, CONF_EXCLUDED_SUBJECTS, CONF_CLASS_NAME, CONF_SELECTED_COURSES, CONF_SERVER, DEFAULT_BASE_URL, DOWNLOAD_SERVERS, CONF_DEMO_MODE, VERSION
 from .api_new import Stundenplan24API, Stundenplan24AuthError, Stundenplan24NotFoundError
 from .changes import snapshot, compare_day
 
@@ -209,6 +212,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         base_url=base_url,
     )
 
+    account = (api.school_id, api.username, api.password, server_key, entry.data.get("teacher_short"))
     coordinator = VpMobile24DataUpdateCoordinator(
         hass,
         api,
@@ -220,6 +224,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         is_demo=entry.data.get(CONF_DEMO_MODE, False),
     )
     try:
+        if not coordinator.is_demo:
+            coordinator.store = _schedule_store(hass, entry)
+            await coordinator.restore_schedule()
         await coordinator.async_config_entry_first_refresh()
     except Exception:
         await api.async_close()
@@ -268,6 +275,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         new_excluded = entry.options.get(CONF_EXCLUDED_SUBJECTS, entry.data.get(CONF_EXCLUDED_SUBJECTS, []))
         new_selected = entry.options.get(CONF_SELECTED_COURSES, entry.data.get(CONF_SELECTED_COURSES, []))
         coord = hass.data[DOMAIN][entry.entry_id]
+        current_server = entry.options.get(CONF_SERVER) or entry.data.get(CONF_SERVER, "www")
+        if account != (entry.data["school_id"], entry.data["username"], entry.data["password"],
+                       current_server, entry.data.get("teacher_short")):
+            await hass.config_entries.async_reload(entry.entry_id)
+            return
         class_changed = coord.class_name != new_class
         if class_changed:
             old_class = coord.class_name  # save before overwriting
@@ -340,6 +352,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return unload_ok
 
 
+def _schedule_store(hass, entry):
+    return Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.schedule", private=True)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove local school data when the integration entry is deleted."""
+    await _schedule_store(hass, entry).async_remove()
+
+
 class VpMobile24DataUpdateCoordinator(DataUpdateCoordinator):
     """Class to manage fetching data from the API."""
 
@@ -361,12 +382,17 @@ class VpMobile24DataUpdateCoordinator(DataUpdateCoordinator):
         self.last_successful_update = None
         self.failed_dates: list[str] = []
         self._change_baseline = {}
+        self.store = None
+        self._last_save = None
+        self._checked = {}
+        self.stale_minutes = 30
+        self.last_error = None
         self._force_refresh = False  # set by reload button to bypass the day cache
         super().__init__(
             hass,
             _LOGGER,
             name=DOMAIN,
-            update_interval=timedelta(minutes=15),
+            update_interval=timedelta(minutes=5),
         )
 
     def _publish_changes(self, today):
@@ -399,13 +425,8 @@ class VpMobile24DataUpdateCoordinator(DataUpdateCoordinator):
                 })
 
     async def async_force_refresh(self) -> None:
-        """Force a full reload: clear the day cache so every day is re-fetched.
-
-        Used by the reload button and when the user changes options, so
-        nachträgliche Änderungen auf stundenplan24.de sofort sichtbar werden.
-        """
+        """Bypass all intervals but keep the last plan until a replacement arrives."""
         self._force_refresh = True
-        self._week_data_cache = {}
         await self.async_request_refresh()
 
     def _resolve_original_subject(self, base_schedule, weekday_index, period, course):
@@ -439,6 +460,135 @@ class VpMobile24DataUpdateCoordinator(DataUpdateCoordinator):
             return True
         # The student does have this course somewhere → keep the cancellation
         return False
+
+    def _profile(self):
+        identity = (self.api.school_id, self.api.username, self.api.base_url,
+                    self.class_name, self.teacher_short)
+        return hashlib.sha256(repr(identity).encode()).hexdigest()
+
+    async def restore_schedule(self):
+        """Only restore recent plans for the same school, account and class."""
+        from datetime import date, datetime
+
+        try:
+            saved = await self.store.async_load()
+            if not saved or saved["profile"] != self._profile():
+                return
+            last = datetime.fromisoformat(saved["last"])
+            if not timedelta(0) <= dt_util.utcnow() - last <= timedelta(days=7):
+                return
+            days = saved["days"]
+            for key, day in days.items():
+                date.fromisoformat(key)
+                for field in ("lessons", "changes", "additional_info"):
+                    if not isinstance(day[field], list) or not all(isinstance(x, dict) for x in day[field]):
+                        return
+            self._week_data_cache = days
+            self.last_successful_update = last
+        except Exception:
+            _LOGGER.warning("Ignoring unreadable VpMobile24 schedule cache")
+
+    def _interval(self, target, today, monday, now, options):
+        def minutes(key):
+            return options.get(key, POLL_DEFAULTS[key])
+
+        if any(h["startDate"][:10] <= today.isoformat() <= h["endDate"][:10]
+               for h in self._holiday_data):
+            return minutes("poll_holidays")
+        if now.hour < 6 or now.hour >= 22:
+            return minutes("poll_night")
+        if target <= today:
+            return minutes("poll_today")
+        if target == today + timedelta(days=1):
+            return minutes("poll_tomorrow")
+        week = (target - monday).days // 7
+        return minutes(("poll_week", "poll_next_week", "poll_following_week")[week])
+
+    async def _refresh_days(self, today, monday):
+        """Check today's plan first, then fetch up to three other dates at once."""
+        now = dt_util.now()
+        utc = dt_util.utcnow()
+        entry = self.hass.config_entries.async_get_entry(self._entry_id)
+        options = entry.options if entry else {}
+        targets = [today] + [monday + timedelta(days=i) for i in range(19)
+                             if i % 7 < 5 and monday + timedelta(days=i) != today]
+        active = {day.isoformat() for day in targets}
+        self._week_data_cache = {k: v for k, v in self._week_data_cache.items() if k in active}
+        self._checked = {k: v for k, v in self._checked.items() if k in active}
+        force, self._force_refresh = self._force_refresh, False
+        due = []
+        self.stale_minutes = max(30, self._interval(today, today, monday, now, options) + 10)
+        for day in targets:
+            checked = self._checked.get(day.isoformat())
+            if force or checked is None or (
+                day >= today and utc - checked >= timedelta(
+                    minutes=self._interval(day, today, monday, now, options)
+                )
+            ):
+                due.append(day)
+        if not due:
+            return
+
+        self.last_error = None
+        profile_class = self.class_name
+        successes = 0
+        changed = False
+        while due:
+            size = 1 if due[0] == today else 3
+            batch, due = due[:size], due[size:]
+            results = await asyncio.gather(
+                *(self.api.async_get_schedule(day, self.class_name, self.teacher_short)
+                  for day in batch), return_exceptions=True
+            )
+            if self.class_name != profile_class:
+                raise UpdateFailed("Class changed during refresh")
+            for day, result in zip(batch, results):
+                key = day.isoformat()
+                if isinstance(result, asyncio.CancelledError):
+                    raise result
+                if isinstance(result, Stundenplan24AuthError):
+                    self.last_error = "authentication"
+                    raise result
+                if isinstance(result, Stundenplan24NotFoundError):
+                    changed |= self._week_data_cache.pop(key, None) is not None
+                elif isinstance(result, Exception):
+                    if isinstance(result, TimeoutError):
+                        self.last_error = "timeout"
+                    elif isinstance(result, OSError):
+                        self.last_error = "connection"
+                    else:
+                        self.last_error = "request_failed"
+                    self.failed_dates.append(key)
+                    self._checked.pop(key, None)
+                    continue
+                else:
+                    data = {field: result.get(field, []) for field in
+                            ("lessons", "changes", "additional_info")}
+                    data["timestamp"] = result.get("timestamp", "")
+                    changed |= self._week_data_cache.get(key) != data
+                    self._week_data_cache[key] = data
+                successes += 1
+                self._checked[key] = utc
+            if not successes and self.last_error in ("timeout", "connection"):
+                self.failed_dates.extend(d.isoformat() for d in due)
+                for key in self.failed_dates:
+                    self._checked.pop(key, None)
+                break
+
+        if not successes and not self._week_data_cache:
+            raise UpdateFailed("Schedule unavailable and no cached plan")
+        if not self.failed_dates:
+            self.last_successful_update = utc
+        checkpoint = not self._last_save or utc - self._last_save >= timedelta(hours=6)
+        if self.store and self.last_successful_update and (changed or (successes and checkpoint)):
+            payload = {"profile": self._profile(), "days": dict(self._week_data_cache),
+                       "last": self.last_successful_update.isoformat()}
+            try:
+                await self.store.async_save(payload)
+                self._last_save = utc
+            except Exception:
+                _LOGGER.warning("Could not save VpMobile24 offline schedule")
+                self._last_save = None
 
     async def _async_update_data(self):
         """Update data via library."""
@@ -483,11 +633,7 @@ class VpMobile24DataUpdateCoordinator(DataUpdateCoordinator):
             monday_this_week = today - timedelta(days=days_since_monday)
             monday_str = monday_this_week.isoformat()
 
-            if self._current_week_monday != monday_str:
-                _LOGGER.info(f"New week detected (Monday: {monday_str}), clearing cache")
-                self._week_data_cache = {}
-                self._current_week_monday = monday_str
-
+            self._current_week_monday = monday_str
             week_dates = []
             for i in range(5):
                 week_dates.append((monday_this_week + timedelta(days=i)).isoformat())
@@ -501,101 +647,8 @@ class VpMobile24DataUpdateCoordinator(DataUpdateCoordinator):
                     "days_loaded": 0
                 }
 
-            # On a forced refresh (reload button / options change) drop the
-            # whole cache so every day is fetched fresh.
-            force = self._force_refresh
-            self._force_refresh = False
-            if force:
-                _LOGGER.debug("VpMobile24: force refresh — clearing day cache")
-                self._week_data_cache = {}
-
-            cached_dates = set(self._week_data_cache.keys())
-            _LOGGER.debug(f"Cached dates: {cached_dates}")
-
-            # Always re-fetch today AND all upcoming days of the current week,
-            # because substitutions/changes for those days can still change on
-            # the server. Only past days of the week stay cached (they no longer
-            # change) to save requests.
-            dates_to_load = []
-            for date_str in week_dates:
-                try:
-                    d = date.fromisoformat(date_str)
-                except ValueError:
-                    continue
-                is_today_or_future = d >= today
-                if is_today_or_future or date_str not in cached_dates:
-                    dates_to_load.append(d)
-            # Safety: make sure today is always included
-            if today not in dates_to_load:
-                dates_to_load.insert(0, today)
-
-            _LOGGER.debug(f"Loading dates: {[d.isoformat() for d in dates_to_load]}")
-
-            successful_requests = 0
-            for target_date in dates_to_load:
-                try:
-                    date_str = target_date.isoformat()
-                    _LOGGER.debug(f"Fetching schedule for {date_str}")
-                    day_data = await self.api.async_get_schedule(target_date, self.class_name, self.teacher_short)
-                    successful_requests += 1
-                    self._week_data_cache[date_str] = {
-                        "lessons": day_data.get("lessons", []),
-                        "changes": day_data.get("changes", []),
-                        "additional_info": day_data.get("additional_info", []),
-                        "timestamp": day_data.get("timestamp", "")
-                    }
-                    _LOGGER.debug(f"Cached {date_str}: {len(day_data.get('lessons', []))} lessons, {len(day_data.get('additional_info', []))} additional_info")
-                except Stundenplan24AuthError:
-                    self.failed_dates.append(date_str)
-                    raise
-                except Exception as ex:
-                    if isinstance(ex, Stundenplan24NotFoundError):
-                        successful_requests += 1
-                        _LOGGER.debug("No schedule for %s (404 - weekend/holiday)", target_date)
-                        # A day that used to have data but now 404s (schedule
-                        # withdrawn) must lose its stale cache entry.
-                        self._week_data_cache.pop(date_str, None)
-                    else:
-                        self.failed_dates.append(date_str)
-                        _LOGGER.warning("Could not fetch schedule for %s: %s", target_date, ex)
-                    continue
-
-            # ── Feature 1: Pre-fetch next week + next_next week ──────────────
-            next_monday = monday_this_week + timedelta(weeks=1)
-            next_next_monday = monday_this_week + timedelta(weeks=2)
-            prefetch_dates = []
-            for i in range(5):
-                d1 = (next_monday + timedelta(days=i)).isoformat()
-                d2 = (next_next_monday + timedelta(days=i)).isoformat()
-                prefetch_dates.extend([d1, d2])
-            for date_str in prefetch_dates:
-                try:
-                    target = date.fromisoformat(date_str)
-                    day_data = await self.api.async_get_schedule(target, self.class_name, self.teacher_short)
-                    successful_requests += 1
-                    self._week_data_cache[date_str] = {
-                        "lessons": day_data.get("lessons", []),
-                        "changes": day_data.get("changes", []),
-                        "additional_info": day_data.get("additional_info", []),
-                        "timestamp": day_data.get("timestamp", "")
-                    }
-                    _LOGGER.debug("Pre-fetched %s", date_str)
-                except Stundenplan24AuthError:
-                    self.failed_dates.append(date_str)
-                    raise
-                except Stundenplan24NotFoundError:
-                    successful_requests += 1
-                    self._week_data_cache.pop(date_str, None)
-                except Exception as ex:
-                    self.failed_dates.append(date_str)
-                    _LOGGER.debug("Could not pre-fetch %s: %s", date_str, ex)
-
-            # Missing plans are valid responses; transport/server errors are not.
+            await self._refresh_days(today, monday_this_week)
             await self._async_update_holidays()
-            if not successful_requests:
-                raise UpdateFailed("No schedule requests succeeded; retaining previous data")
-            if not self.failed_dates:
-                self.last_successful_update = dt_util.utcnow()
 
             # ----------------------------------------------------------------
             # Build base_schedule: normal timetable without substitutions.

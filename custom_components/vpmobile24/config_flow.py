@@ -15,6 +15,7 @@ from homeassistant.helpers import selector
 
 from .api_new import Stundenplan24API, Stundenplan24AuthError, Stundenplan24NotFoundError
 from .const import (
+    POLL_DEFAULTS,
     CONF_SCHOOL_ID,
     CONF_CLASS_NAME,
     CONF_EXCLUDED_SUBJECTS,
@@ -648,6 +649,8 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
 
             # Save enable_calendar immediately (it doesn't require further steps)
             new_options = dict(self._config_entry.options)
+            for key, default in POLL_DEFAULTS.items():
+                new_options[key] = user_input.get(key, new_options.get(key, default))
             new_options[CONF_ENABLE_CALENDAR] = enable_calendar
             new_options["enable_change_events"] = user_input.get("enable_change_events", False)
             self.hass.config_entries.async_update_entry(
@@ -702,6 +705,14 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         else:
             schema_dict[vol.Optional("change_subjects", default=False)] = bool
             schema_dict[vol.Optional("change_class", default=False)] = bool
+
+        for key, default in POLL_DEFAULTS.items():
+            schema_dict[vol.Optional(key, default=self._config_entry.options.get(key, default))] = (
+                selector.NumberSelector(selector.NumberSelectorConfig(
+                    min=5, max=1440, step=5, mode=selector.NumberSelectorMode.BOX,
+                    unit_of_measurement="min",
+                ))
+            )
 
         placeholders = {
             "current_class": current_teacher if is_teacher_mode else current_class,
@@ -758,7 +769,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     self.hass.config_entries.async_update_entry(
                         self._config_entry, data=new_data
                     )
-                    return self.async_create_entry(title="", data={})
+                    return self.async_create_entry(title="", data=dict(self._config_entry.options))
             except Exception:
                 errors["base"] = "unknown"
 
@@ -821,7 +832,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                         self.hass.config_entries.async_update_entry(
                             self._config_entry, data=new_data
                         )
-                        return self.async_create_entry(title="", data={})
+                        return self.async_create_entry(title="", data=dict(self._config_entry.options))
                 except Exception:
                     errors["base"] = "unknown"
 
@@ -851,7 +862,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 self.hass.config_entries.async_update_entry(
                     self._config_entry, data=new_data, title=new_title
                 )
-                return self.async_create_entry(title="", data={})
+                return self.async_create_entry(title="", data=dict(self._config_entry.options))
 
         # Try to load teacher list for dropdown
         try:

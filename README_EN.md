@@ -151,7 +151,7 @@ A dark-mode screenshot is available for this dialog.
 * Smart status bar (cancellations, substitutions, end of day)
 * Tooltips with teacher & room
 * CSP-safe (nginx, DuckDNS, reverse proxy)
-* Automatic updates every 15 minutes
+* Configurable refresh intervals by date
 
 ### 🆕 New Features in v2.6.x (Beta)
 
@@ -241,7 +241,7 @@ Automated regression tests cover failure handling and change comparisons. Full t
 * Smart status bar (cancellations, substitutions, end of day)
 * Tooltips with teacher & room
 * CSP-safe (nginx, DuckDNS, reverse proxy)
-* Automatic updates every 15 minutes
+* Configurable refresh intervals by date
 
 ### 🆕 New Features in v2.6.x (Beta)
 
@@ -321,6 +321,14 @@ Copy folder `custom_components/vpmobile24` to `config/custom_components/vpmobile
 > Federal state, subjects/courses, class, teacher abbreviation and credentials can be changed later via **Settings → VpMobile24 → Configure**. If the password changed, a reauth dialog appears automatically.
 
 ---
+
+### Refresh intervals and offline use in 2.7.0
+
+Open **Settings → Devices & services → VpMobile24 → Configure** to adjust polling in five-minute steps. Defaults are 5 minutes for today, 10 for tomorrow, 30 for the rest of the week, 2 hours for next week and 6 hours for the following week. Night hours (22:00–06:00) use 2 hours. Recognized school holidays take priority and use 6 hours. Manual refresh checks all days immediately.
+
+When offline, the previous timetable is marked stale. Failed dates are retried on the next five-minute cycle. Rejected credentials require reauthentication.
+
+Home Assistant stores lessons, changes and additional notes per entry in `.storage`. This may include teacher abbreviations, classes and rooms. Credentials are excluded. On startup, only matching schedules successfully checked within seven days are restored. Removing an entry deletes its local schedule.
 
 ## 🃏 Lovelace Card Examples
 

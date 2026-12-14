@@ -80,6 +80,14 @@ Die Bilder zeigen die überarbeiteten Karten der Beta. Für diese Darstellung di
 
 ---
 
+### Aktualisierung und Offline-Betrieb ab 2.7.0
+
+Unter **Einstellungen → Geräte & Dienste → VpMobile24 → Konfigurieren** kannst du die Intervalle in Schritten von fünf Minuten anpassen. Standardmäßig wird der heutige Plan alle 5 Minuten geprüft, der morgige alle 10 Minuten und der Rest der Woche alle 30 Minuten. Für die nächste Woche gelten 2 Stunden und für die übernächste 6 Stunden. Zwischen 22 und 6 Uhr gelten 2 Stunden. Erkannte Schulferien haben Vorrang mit 6 Stunden. Der Aktualisieren-Knopf prüft alle Tage sofort.
+
+Bei Verbindungsproblemen bleibt der zuletzt geladene Plan als **Daten veraltet** sichtbar. Fehlgeschlagene Tage werden beim nächsten Durchlauf nach fünf Minuten erneut geprüft. Bei abgewiesenen Zugangsdaten fordert Home Assistant eine erneute Anmeldung an.
+
+Home Assistant speichert Stunden, Änderungen und Zusatzinfos pro Eintrag lokal in `.storage`. Darin können Lehrerkürzel, Klassen und Räume stehen. Zugangsdaten werden dort nicht mitgespeichert. Beim Start werden nur passende Pläne mit einem erfolgreichen Abruf innerhalb der letzten sieben Tage geladen. Beim Entfernen des Eintrags wird der lokale Plan gelöscht.
+
 ## 🃏 Lovelace Card Beispiele
 
 <details>

@@ -516,9 +516,10 @@ class VpMobile24WeekTableSensor(CoordinatorEntity, SensorEntity):
 
         return {
             "last_successful_update": self.coordinator.last_successful_update.isoformat() if self.coordinator.last_successful_update else None,
+            "stale_minutes": self.coordinator.stale_minutes,
             "data_stale": bool(not self.coordinator.last_update_success or self.coordinator.failed_dates
                                or self.coordinator.last_successful_update is None
-                               or dt_util.utcnow() - self.coordinator.last_successful_update > timedelta(minutes=30)),
+                               or dt_util.utcnow() - self.coordinator.last_successful_update > timedelta(minutes=self.coordinator.stale_minutes)),
             "week_table": self._create_week_table(all_lessons),
             "next_week_table": self._create_week_table(next_week_lessons),
             "next_next_week_table": self._create_week_table(next_next_week_lessons),
@@ -1202,12 +1203,13 @@ class VpMobile24DataStatusSensor(CoordinatorEntity, SensorEntity):
         last = self.coordinator.last_successful_update
         return bool(not self.coordinator.last_update_success
                     or self.coordinator.failed_dates or last is None
-                    or dt_util.utcnow() - last > timedelta(minutes=30))
+                    or dt_util.utcnow() - last > timedelta(minutes=self.coordinator.stale_minutes))
 
     @property
     def extra_state_attributes(self):
         last = self.coordinator.last_successful_update
         return {"last_successful_update": last.isoformat() if last else None,
                 "data_stale": self._is_stale(),
+                "last_error": self.coordinator.last_error,
                 "failed_dates": self.coordinator.failed_dates,
                 "demo": self.coordinator.is_demo}

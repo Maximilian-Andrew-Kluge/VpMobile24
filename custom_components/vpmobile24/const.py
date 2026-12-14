@@ -71,3 +71,14 @@ GERMAN_STATES = {
     "SH": "Schleswig-Holstein",
     "TH": "Thüringen",
 }
+
+# Polling intervals in minutes, in five-minute steps.
+POLL_DEFAULTS = {
+    "poll_today": 5,
+    "poll_tomorrow": 10,
+    "poll_week": 30,
+    "poll_next_week": 120,
+    "poll_following_week": 360,
+    "poll_night": 120,
+    "poll_holidays": 360,
+}

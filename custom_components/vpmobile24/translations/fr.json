@@ -91,6 +91,13 @@
           "change_credentials": "Modifier les identifiants / serveur",
           "change_teacher": "Modifier l'abréviation enseignant",
           "enable_calendar": "Activer l'entité calendrier (décocher pour masquer l'emploi du temps dans la vue calendrier)",
+          "poll_today": "Intervalle – Aujourd’hui",
+          "poll_tomorrow": "Intervalle – Demain",
+          "poll_week": "Intervalle – Reste de la semaine",
+          "poll_next_week": "Intervalle – Semaine prochaine",
+          "poll_following_week": "Intervalle – Semaine suivante",
+          "poll_night": "Intervalle – Nuit (22–06 h)",
+          "poll_holidays": "Intervalle – Vacances scolaires",
           "enable_change_events": "Enable timetable change events for automations"
         }
       },

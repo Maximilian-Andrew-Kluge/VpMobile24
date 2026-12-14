@@ -142,7 +142,7 @@ class Stundenplan24API:
             raise
 
     async def async_get_teachers(self) -> list[str]:
-        """Get the complete teacher list from the class catalogue and daily plans.
+        """Collect teacher suggestions from the class catalogue and daily plans.
 
         Klassen.xml is the stable catalogue: it contains teachers regardless of
         whether they have a lesson or cover assignment on a specific date.
@@ -158,28 +158,21 @@ class Stundenplan24API:
             # absent from the first available day's plan.
             teachers = await self._async_get_teachers_from_klassen(session, auth)
 
-            # One available daily plan can supplement the catalogue. Search in
-            # small parallel batches, stopping after the first batch with data.
+            # Include a full teaching week, even when setup starts on a Friday.
+            # Sample both weeks for alternating classes and skip weekends.
             today = date.today()
-            candidates = (
-                [today + timedelta(days=i) for i in range(0, 30)]
-                + [today - timedelta(days=i) for i in range(1, 31)]
-            )
-            schedule_teachers: set[str] = set()
-            batch_size = 5
-            for i in range(0, len(candidates), batch_size):
-                batch = candidates[i:i + batch_size]
+            monday = today - timedelta(days=today.weekday())
+            candidates = [monday + timedelta(days=offset)
+                          for offset in range(12) if offset % 7 < 5]
+            for i in range(0, len(candidates), 3):
                 results = await asyncio.gather(
-                    *(self._fetch_teachers_for_date(session, auth, d) for d in batch),
+                    *(self._fetch_teachers_for_date(session, auth, d)
+                      for d in candidates[i:i + 3]),
                     return_exceptions=True,
                 )
                 for result in results:
                     if isinstance(result, set):
-                        schedule_teachers.update(result)
-                if schedule_teachers:
-                    break
-
-            teachers.update(schedule_teachers)
+                        teachers.update(result)
             return sorted(teachers)
         except Exception as ex:
             _LOGGER.error("Error fetching teachers: %s", ex)

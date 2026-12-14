@@ -98,6 +98,13 @@
           "change_credentials": "Change credentials / server",
           "change_teacher": "Change teacher abbreviation",
           "enable_calendar": "Enable calendar entity (uncheck to hide timetable from calendar view)",
+          "poll_today": "Refresh interval – Today",
+          "poll_tomorrow": "Refresh interval – Tomorrow",
+          "poll_week": "Refresh interval – Rest of this week",
+          "poll_next_week": "Refresh interval – Next week",
+          "poll_following_week": "Refresh interval – Week after next",
+          "poll_night": "Refresh interval – Night (22–06)",
+          "poll_holidays": "Refresh interval – School holidays",
           "enable_change_events": "Enable timetable change events for automations"
         }
       },
