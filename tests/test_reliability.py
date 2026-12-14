@@ -13,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import sys
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1] / 'custom_components' / 'vpmobile24'
 NOW = datetime(2026, 11, 9, 9, 0, tzinfo=timezone.utc)
@@ -225,8 +225,25 @@ class ReliabilityTests(unittest.TestCase):
         self.assertEqual(self.coord._holiday_cache_key, ('SN', 2026))
         self.assertEqual(self.coord._holiday_data, [])
 
+    def test_utf8_credentials_and_connection_errors(self):
+        self.ns['BasicAuth'] = Mock()
+        self.ns['aiohttp'] = SimpleNamespace(ClientTimeout=lambda **kw: None)
+        tree = ast.parse((ROOT / 'config_flow.py').read_text())
+        check = next(n for n in tree.body if getattr(n, 'name', None) == '_connection_error')
+        exec(compile(ast.Module(body=[check], type_ignores=[]), '<connection>', 'exec'), self.ns)
+        for codes, expected in [([200], None), ([401], 'invalid_auth'),
+                                ([403], 'invalid_auth'), ([404, 404, 401], 'invalid_auth'),
+                                ([500] * 4, 'cannot_connect')]:
+            with self.subTest(codes=codes):
+                api = self.ns['Stundenplan24API'](
+                    'school', 'Müller', '§äöüß€', 'https://zusatz2.stundenplan24.de')
+                api.session = Session([Response(code) for code in codes])
+                self.assertEqual(asyncio.run(self.ns['_connection_error'](api)), expected)
+                self.assertEqual(api.session.calls, len(codes))
+                self.ns['BasicAuth'].assert_called_with('Müller', '§äöüß€', encoding='utf-8')
+
     def test_api_distinguishes_401_403_404_and_500(self):
-        self.ns['BasicAuth'] = lambda *args: None
+        self.ns['BasicAuth'] = Mock()
         self.ns['aiohttp'] = SimpleNamespace(ClientTimeout=lambda **kw: None)
         for code, exception in [(401, self.ns['Stundenplan24AuthError']),
                                 (403, self.ns['Stundenplan24AuthError']),

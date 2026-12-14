@@ -41,6 +41,10 @@ class Stundenplan24API:
         self.session: aiohttp.ClientSession | None = None
         self._session_lock: asyncio.Lock | None = None
 
+    def _basic_auth(self) -> BasicAuth:
+        """Encode credentials like the VpMobil app, including non-ASCII passwords."""
+        return BasicAuth(self.username, self.password, encoding="utf-8")
+
     async def async_get_session(self) -> aiohttp.ClientSession:
         """Get or create aiohttp session (concurrency-safe)."""
         if self._session_lock is None:
@@ -53,18 +57,18 @@ class Stundenplan24API:
     async def async_test_connection(self) -> bool:
         """Test the connection to stundenplan24.
 
-        Returns True if the server is reachable and credentials are accepted.
+        Return True on success and raise Stundenplan24AuthError on HTTP 401/403.
         Falls back to www only if the configured server has no data at all.
         """
         try:
             session = await self.async_get_session()
-            auth = BasicAuth(self.username, self.password)
+            auth = self._basic_auth()
 
             status = await self._test_url(session, auth, self.base_url)
             if status == "ok":
                 return True
             if status == "auth_fail":
-                return False
+                raise Stundenplan24AuthError("Credentials rejected")
 
             # 404 on configured server — only fall back to www if it's not already www
             # and the user didn't explicitly pick a zusatz server
@@ -83,9 +87,11 @@ class Stundenplan24API:
                     self.base_url = "https://www.stundenplan24.de"
                     return True
                 if www_status == "auth_fail":
-                    return False
+                    raise Stundenplan24AuthError("Credentials rejected")
 
             return False
+        except Stundenplan24AuthError:
+            raise
         except Exception as ex:
             _LOGGER.error("Error testing connection: %s", ex)
             return False
@@ -118,7 +124,7 @@ class Stundenplan24API:
         """Get list of available classes."""
         try:
             session = await self.async_get_session()
-            auth = BasicAuth(self.username, self.password)
+            auth = self._basic_auth()
             classes_url = f"{self.base_url}/{self.school_id}/mobil/mobdaten/Klassen.xml"
             async with session.get(classes_url, auth=auth, timeout=aiohttp.ClientTimeout(total=10)) as response:
                 if response.status == 200:
@@ -145,7 +151,7 @@ class Stundenplan24API:
         """
         try:
             session = await self.async_get_session()
-            auth = BasicAuth(self.username, self.password)
+            auth = self._basic_auth()
 
             # Always read the full catalogue first. The old implementation only
             # used it when no daily plan was available, which omitted teachers
@@ -242,7 +248,7 @@ class Stundenplan24API:
         """Get schedule data from stundenplan24."""
         try:
             session = await self.async_get_session()
-            auth = BasicAuth(self.username, self.password)
+            auth = self._basic_auth()
 
             if target_date is None:
                 target_date = date.today()

@@ -84,7 +84,7 @@
     },
     "error": {
       "cannot_connect": "Verbindung zu VpMobile24 fehlgeschlagen.",
-      "invalid_auth": "Passwort falsch.",
+      "invalid_auth": "Benutzername oder Passwort falsch.",
       "unknown": "Ein unbekannter Fehler ist aufgetreten.",
       "invalid_teacher": "Gib ein Lehrerkürzel ein."
     },
@@ -157,6 +157,7 @@
     },
     "error": {
       "cannot_connect": "Verbindung zu VpMobile24 fehlgeschlagen.",
+      "invalid_auth": "Benutzername oder Passwort falsch.",
       "invalid_teacher": "Gib ein Lehrerkürzel ein."
     }
   },
