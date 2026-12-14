@@ -83,8 +83,8 @@
       }
     },
     "error": {
-      "cannot_connect": "Connection to VpMobile24 failed. Please check your credentials.",
-      "invalid_auth": "Invalid password.",
+      "cannot_connect": "Connection to VpMobile24 failed.",
+      "invalid_auth": "Invalid username or password.",
       "unknown": "An unknown error occurred.",
       "invalid_teacher": "Enter a teacher abbreviation."
     },
@@ -156,7 +156,8 @@
       }
     },
     "error": {
-      "cannot_connect": "Connection to VpMobile24 failed. Please check your credentials.",
+      "cannot_connect": "Connection to VpMobile24 failed.",
+      "invalid_auth": "Invalid username or password.",
       "invalid_teacher": "Enter a teacher abbreviation."
     }
   },

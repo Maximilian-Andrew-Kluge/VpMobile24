@@ -35,6 +35,14 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
+async def _connection_error(api: Stundenplan24API) -> str | None:
+    """Map the connection test to a form error in setup, reauth and options."""
+    try:
+        return None if await api.async_test_connection() else "cannot_connect"
+    except Stundenplan24AuthError:
+        return "invalid_auth"
+
+
 def _is_course_group(s: str) -> bool:
     """Return True if this looks like a parallel course group.
 
@@ -182,9 +190,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     password=user_input[CONF_PASSWORD],
                     base_url=base_url,
                 )
-                connection_ok = await self._api.async_test_connection()
-                if not connection_ok:
-                    errors["base"] = "cannot_connect"
+                connection_error = await _connection_error(self._api)
+                if connection_error:
+                    errors["base"] = connection_error
                 else:
                     self._config_data.update(user_input)
                     self._config_data[CONF_USERNAME] = resolved_username
@@ -240,9 +248,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         password=self._config_data[CONF_PASSWORD],
                         base_url=base_url,
                     )
-                    connection_ok = await self._api.async_test_connection()
-                    if not connection_ok:
-                        errors["base"] = "cannot_connect"
+                    connection_error = await _connection_error(self._api)
+                    if connection_error:
+                        errors["base"] = connection_error
                     else:
                         self._config_data[CONF_USERNAME] = custom_username
                         self._config_data[CONF_SERVER] = next(
@@ -572,9 +580,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 base_url=base_url,
             )
             try:
-                connection_ok = await api.async_test_connection()
-                if not connection_ok:
-                    errors["base"] = "invalid_auth"
+                connection_error = await _connection_error(api)
+                if connection_error:
+                    errors["base"] = connection_error
                 else:
                     # Update the config entry with the new password
                     existing_entry = await self.async_set_unique_id(
@@ -733,14 +741,14 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     password=user_input[CONF_PASSWORD],
                     base_url=base_url,
                 )
-                connection_ok = await api.async_test_connection()
+                connection_error = await _connection_error(api)
                 corrected_key = next(
                     (k for k, v in DOWNLOAD_SERVERS.items() if v == api.base_url),
                     server_key,
                 )
                 await api.async_close()
-                if not connection_ok:
-                    errors["base"] = "cannot_connect"
+                if connection_error:
+                    errors["base"] = connection_error
                 else:
                     new_data = dict(self._config_entry.data)
                     new_data[CONF_SCHOOL_ID] = user_input[CONF_SCHOOL_ID]
@@ -796,14 +804,14 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                         password=cred[CONF_PASSWORD],
                         base_url=base_url,
                     )
-                    connection_ok = await api.async_test_connection()
+                    connection_error = await _connection_error(api)
                     corrected_key = next(
                         (k for k, v in DOWNLOAD_SERVERS.items() if v == api.base_url),
                         server_key,
                     )
                     await api.async_close()
-                    if not connection_ok:
-                        errors["base"] = "cannot_connect"
+                    if connection_error:
+                        errors["base"] = connection_error
                     else:
                         new_data = dict(self._config_entry.data)
                         new_data[CONF_SCHOOL_ID] = cred[CONF_SCHOOL_ID]

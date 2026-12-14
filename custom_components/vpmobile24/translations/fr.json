@@ -136,6 +136,7 @@
     },
     "error": {
       "cannot_connect": "Connexion à VpMobile24 échouée.",
+      "invalid_auth": "Nom d'utilisateur ou mot de passe incorrect.",
       "invalid_teacher": "Saisissez une abréviation d’enseignant."
     }
   },
