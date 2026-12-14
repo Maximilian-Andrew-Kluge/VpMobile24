@@ -9,7 +9,7 @@
 
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge)](https://github.com/hacs/integration)
 [![Version](https://img.shields.io/badge/Stable-v2.6.5-22c55e?style=for-the-badge)](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases/latest)
-[![Beta](https://img.shields.io/badge/Beta-v2.6.9-f59e0b?style=for-the-badge)](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases)
+[![Beta](https://img.shields.io/badge/Beta-v2.6.9.5-f59e0b?style=for-the-badge)](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases)
 [![License](https://img.shields.io/github/license/Maximilian-Andrew-Kluge/VpMobile24?style=for-the-badge\&color=22c55e)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-Community-5865F2?style=for-the-badge\&logo=discord\&logoColor=white)](https://discord.gg/57uvCeRw43)
 
@@ -29,7 +29,7 @@
 
 Your school timetable, substitutions and school notices in one dashboard.
 
-**Stable: v2.6.5 · Beta: [v2.6.9-beta](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases/tag/v2.6.9-beta)**
+**Stable: v2.6.5 · Beta: [v2.6.9.5-beta](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases/tag/v2.6.9.5-beta)**
 
 The gallery shows the updated beta cards. For this appearance, install the beta via HACS, restart Home Assistant and reload the dashboard.
 
@@ -322,7 +322,7 @@ Copy folder `custom_components/vpmobile24` to `config/custom_components/vpmobile
 
 ---
 
-### Refresh intervals and offline use in 2.7.0
+### Refresh intervals and offline use in 2.6.9.5
 
 Open **Settings → Devices & services → VpMobile24 → Configure** to adjust polling in five-minute steps. Defaults are 5 minutes for today, 10 for tomorrow, 30 for the rest of the week, 2 hours for next week and 6 hours for the following week. Night hours (22:00–06:00) use 2 hours. Recognized school holidays take priority and use 6 hours. Manual refresh checks all days immediately.
 
