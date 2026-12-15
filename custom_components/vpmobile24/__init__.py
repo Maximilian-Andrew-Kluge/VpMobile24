@@ -252,13 +252,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Remove any stale devices for this config entry that have a different identifier
     # (happens when class was changed via options flow)
-    for dev in list(device_registry.devices.values()):
-        if entry.entry_id in dev.config_entries:
-            if (DOMAIN, device_id) not in dev.identifiers:
-                _LOGGER.info(
-                    "VpMobile24: removing stale device %s (old class)", dev.name
-                )
-                device_registry.async_remove_device(dev.id)
+    for dev in list(dr.async_entries_for_config_entry(device_registry, entry.entry_id)):
+        if (DOMAIN, device_id) not in dev.identifiers:
+            _LOGGER.info(
+                "VpMobile24: removing stale device %s (old class)", dev.name
+            )
+            device_registry.async_remove_device(dev.id)
 
     device_registry.async_get_or_create(
         config_entry_id=entry.entry_id,
