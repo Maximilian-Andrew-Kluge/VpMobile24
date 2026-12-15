@@ -7,8 +7,7 @@
 <br/><br/>
 
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Stable-v2.6.5-22c55e?style=for-the-badge)](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases/latest)
-[![Beta](https://img.shields.io/badge/Beta-v2.6.9-f59e0b?style=for-the-badge)](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases)
+[![Version](https://img.shields.io/badge/Stable-v2.7.0-22c55e?style=for-the-badge)](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases/latest)
 [![License](https://img.shields.io/github/license/Maximilian-Andrew-Kluge/VpMobile24?style=for-the-badge\&color=22c55e)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-Community-5865F2?style=for-the-badge\&logo=discord\&logoColor=white)](https://discord.gg/57uvCeRw43)
 
@@ -28,9 +27,9 @@
 
 Stundenplan, Vertretungen und Schulhinweise gemeinsam auf deinem Dashboard.
 
-**Stable: v2.6.5 · Beta: [v2.6.9-beta](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases/tag/v2.6.9-beta)**
+**Stable · v2.7.0**
 
-Die Bilder zeigen die überarbeiteten Karten der Beta. Für diese Darstellung die Beta über HACS installieren, Home Assistant neu starten und das Dashboard neu laden.
+Nach dem Update über HACS Home Assistant neu starten und das Dashboard neu laden.
 
 ## Inhaltsverzeichnis
 
@@ -39,7 +38,7 @@ Die Bilder zeigen die überarbeiteten Karten der Beta. Für diese Darstellung di
 3. [Karten konfigurieren](#-lovelace-card-beispiele)
 4. [Bilder: HA Standard](#-screenshots)
 5. [Funktionen](#-funktionen)
-6. [Automationen und Diagnose](#beta-automationen-und-diagnose)
+6. [Automationen und Diagnose](#automationen-und-diagnose)
 7. [Hilfe und FAQ](#-hilfe--tutorial)
 8. [Mitmachen](#-mitmachen)
 
@@ -79,6 +78,14 @@ Die Bilder zeigen die überarbeiteten Karten der Beta. Für diese Darstellung di
 > Bundesland, Fächer/Kurse, Klasse, Lehrerkürzel und Zugangsdaten lassen sich nachträglich unter **Einstellungen → VpMobile24 → Konfigurieren** ändern. Bei geändertem Passwort erscheint automatisch ein Reauth-Dialog.
 
 ---
+
+### Aktualisierung und Offline-Betrieb ab 2.7.0
+
+Unter **Einstellungen → Geräte & Dienste → VpMobile24 → Konfigurieren** kannst du die Intervalle in Schritten von fünf Minuten anpassen. Standardmäßig wird der heutige Plan alle 5 Minuten geprüft, der morgige alle 10 Minuten und der Rest der Woche alle 30 Minuten. Für die nächste Woche gelten 2 Stunden und für die übernächste 6 Stunden. Zwischen 22 und 6 Uhr gelten 2 Stunden. Erkannte Schulferien haben Vorrang mit 6 Stunden. Der Aktualisieren-Knopf prüft alle Tage sofort.
+
+Bei Verbindungsproblemen bleibt der zuletzt geladene Plan als **Daten veraltet** sichtbar. Fehlgeschlagene Tage werden beim nächsten Durchlauf nach fünf Minuten erneut geprüft. Bei abgewiesenen Zugangsdaten fordert Home Assistant eine erneute Anmeldung an.
+
+Home Assistant speichert Stunden, Änderungen und Zusatzinfos pro Eintrag lokal in `.storage`. Darin können Lehrerkürzel, Klassen und Räume stehen. Zugangsdaten werden dort nicht mitgespeichert. Beim Start werden nur passende Pläne mit einem erfolgreichen Abruf innerhalb der letzten sieben Tage geladen. Beim Entfernen des Eintrags wird der lokale Plan gelöscht.
 
 ## 🃏 Lovelace Card Beispiele
 
@@ -232,9 +239,9 @@ Für diesen Dialog liegt ein Screenshot im dunklen Modus vor.
 
 ---
 
-## Beta: Automationen und Diagnose
+## Automationen und Diagnose
 
-In der Beta-Version verfügbar.
+
 
 ### Gezielte Änderungsmeldungen
 

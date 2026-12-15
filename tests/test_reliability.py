@@ -56,7 +56,7 @@ def load_definitions(filename, namespace):
               ast.AsyncFunctionDef, ast.Assign, ast.AnnAssign))]
     # Module constants such as Platform lists require application imports and
     # are irrelevant here; only load named constants used by tested methods.
-    constants = {'_LOGGER', '_KMK_HOLIDAYS', 'CALENDAR_NAMES'}
+    constants = {'_LOGGER', '_KMK_HOLIDAYS', 'CALENDAR_NAMES', 'POLL_DEFAULTS'}
     nodes = [n for n in nodes if not isinstance(n, (ast.Assign, ast.AnnAssign))
              or any(isinstance(t, ast.Name) and t.id in constants
                     for t in (n.targets if isinstance(n, ast.Assign) else [n.target]))]
@@ -72,6 +72,7 @@ def environment():
               DataUpdateCoordinator=Coordinator, CoordinatorEntity=Entity,
               SensorEntity=Sensor, CalendarEntity=Calendar, CalendarEvent=Event,
               UpdateFailed=UpdateFailed, ConfigEntryAuthFailed=AuthFailed)
+    load_definitions('const.py', ns)
     load_definitions('api_new.py', ns)
     load_definitions('__init__.py', ns)
     load_definitions('calendar.py', ns)
@@ -104,6 +105,91 @@ class ReliabilityTests(unittest.TestCase):
         self.coord = self.ns['VpMobile24DataUpdateCoordinator'](hass, self.api, entry_id='test')
         self.coord._async_update_holidays = AsyncMock()
         self.update = lambda: asyncio.run(self.coord._async_update_data())
+
+    def test_intervals_and_parallel_limit(self):
+        running = peak = 0
+
+        async def fetch(*args):
+            nonlocal running, peak
+            running += 1
+            peak = max(peak, running)
+            await asyncio.sleep(0)
+            running -= 1
+            return {}
+
+        self.api.async_get_schedule.side_effect = fetch
+        self.update()
+        self.assertEqual(peak, 3)
+        self.assertEqual(self.api.async_get_schedule.await_count, 15)
+        for minutes, count in [(5, 1), (10, 2), (30, 5), (150, 10), (510, 15)]:
+            now = NOW + timedelta(minutes=minutes)
+            self.api.async_get_schedule.reset_mock()
+            with patch.object(DT, 'now', return_value=now), patch.object(DT, 'utcnow', return_value=now):
+                self.update()
+            self.assertEqual(self.api.async_get_schedule.await_count, count)
+
+    def test_night_holidays_and_custom_intervals(self):
+        day = NOW.date()
+        self.assertEqual(self.coord._interval(day, day, day, NOW, {'poll_today': 20}), 20)
+        self.assertEqual(self.coord._interval(day, day, day, NOW.replace(hour=22), {}), 120)
+        self.coord._holiday_data = [{'startDate': '2026-11-09', 'endDate': '2026-11-10'}]
+        self.assertEqual(self.coord._interval(day, day, day, NOW, {}), 360)
+        self.update()
+        with patch.object(DT, 'utcnow', return_value=NOW + timedelta(hours=2)):
+            self.update()
+            status = self.ns['VpMobile24DataStatusSensor'](self.coord, self.entry, 'de')
+            self.assertFalse(status.extra_state_attributes['data_stale'])
+        self.assertEqual(self.api.async_get_schedule.await_count, 15)
+
+    def test_restart_offline_then_recover_and_reject_wrong_profile(self):
+        import hashlib
+        self.ns['hashlib'] = hashlib
+        self.api.school_id, self.api.username, self.api.base_url = '123', 'user', 'www'
+        self.api.async_get_schedule.return_value = {'lessons': [{'subject': 'Math', 'period': '1'}]}
+        self.coord.store = Mock(async_save=AsyncMock())
+        self.update()
+        saved = self.coord.store.async_save.await_args.args[0]
+        self.assertNotIn('user', str(saved))
+        self.coord = self.ns['VpMobile24DataUpdateCoordinator'](self.coord.hass, self.api, entry_id='test')
+        self.coord._async_update_holidays = AsyncMock()
+        self.coord.store = Mock(async_load=AsyncMock(return_value=saved), async_save=AsyncMock())
+        self.coord.class_name = 'other'
+        asyncio.run(self.coord.restore_schedule())
+        self.assertFalse(self.coord._week_data_cache)
+        self.coord.class_name = None
+        asyncio.run(self.coord.restore_schedule())
+        self.api.async_get_schedule.side_effect = TimeoutError()
+        self.assertEqual(self.update()['lessons'][0]['subject'], 'Math')
+        self.assertEqual(self.coord.last_error, 'timeout')
+        self.assertTrue(self.coord.failed_dates)
+        self.api.async_get_schedule.side_effect = None
+        self.update()
+        self.assertFalse(self.coord.failed_dates)
+        self.assertIsNone(self.coord.last_error)
+        self.api.async_get_schedule.side_effect = self.ns['Stundenplan24AuthError']()
+        self.coord._force_refresh = True
+        with self.assertRaises(AuthFailed):
+            self.update()
+
+    def test_week_rollover_and_manual_reload_preserve_offline_plans(self):
+        self.api.async_get_schedule.return_value = {'lessons': [{'subject': 'Math', 'period': '1'}]}
+        self.update()
+        self.coord.async_request_refresh = AsyncMock()
+        asyncio.run(self.coord.async_force_refresh())
+        self.api.async_get_schedule.side_effect = ConnectionError()
+        with patch.object(DT, 'now', return_value=NOW + timedelta(weeks=1)):
+            self.assertEqual(self.update()['lessons'][0]['subject'], 'Math')
+        self.assertNotIn('2026-11-09', self.coord._week_data_cache)
+        self.assertEqual(self.coord.last_error, 'connection')
+
+    def test_teacher_suggestions_merge_both_weeks(self):
+        self.ns['BasicAuth'] = Mock()
+        api = self.ns['Stundenplan24API']('school', 'user', 'pw')
+        api.session = Mock()
+        api._async_get_teachers_from_klassen = AsyncMock(return_value={'CAT'})
+        api._fetch_teachers_for_date = AsyncMock(side_effect=[{'A'}] * 9 + [{'B'}])
+        self.assertEqual(asyncio.run(api.async_get_teachers()), ['A', 'B', 'CAT'])
+        self.assertTrue(all(c.args[2].weekday() < 5 for c in api._fetch_teachers_for_date.await_args_list))
 
     def test_auth_error_reaches_home_assistant(self):
         self.api.async_get_schedule.side_effect = self.ns['Stundenplan24AuthError']('401')

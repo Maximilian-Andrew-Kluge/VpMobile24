@@ -105,6 +105,13 @@
           "change_credentials": "Zugangsdaten / Server ändern",
           "change_teacher": "Lehrerkürzel ändern",
           "enable_calendar": "Kalender-Entität aktivieren (Haken entfernen, um den Stundenplan aus der Kalenderübersicht auszublenden)",
+          "poll_today": "Abrufintervall – Heute",
+          "poll_tomorrow": "Abrufintervall – Morgen",
+          "poll_week": "Abrufintervall – Rest dieser Woche",
+          "poll_next_week": "Abrufintervall – Nächste Woche",
+          "poll_following_week": "Abrufintervall – Übernächste Woche",
+          "poll_night": "Abrufintervall – Nachts (22–06 Uhr)",
+          "poll_holidays": "Abrufintervall – Schulferien",
           "enable_change_events": "Änderungsereignisse für Automationen aktivieren"
         }
       },
