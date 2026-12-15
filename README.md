@@ -7,8 +7,7 @@
 <br/><br/>
 
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Stable-v2.6.5-22c55e?style=for-the-badge)](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases/latest)
-[![Beta](https://img.shields.io/badge/Beta-v2.6.9-f59e0b?style=for-the-badge)](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases)
+[![Version](https://img.shields.io/badge/Stable-v2.7.0-22c55e?style=for-the-badge)](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases/latest)
 [![License](https://img.shields.io/github/license/Maximilian-Andrew-Kluge/VpMobile24?style=for-the-badge\&color=22c55e)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-Community-5865F2?style=for-the-badge\&logo=discord\&logoColor=white)](https://discord.gg/57uvCeRw43)
 
@@ -28,9 +27,9 @@
 
 Stundenplan, Vertretungen und Schulhinweise gemeinsam auf deinem Dashboard.
 
-**Stable: v2.6.5 · Beta: [v2.6.9-beta](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/releases/tag/v2.6.9-beta)**
+**Stable · v2.7.0**
 
-Die Bilder zeigen die überarbeiteten Karten der Beta. Für diese Darstellung die Beta über HACS installieren, Home Assistant neu starten und das Dashboard neu laden.
+Nach dem Update über HACS Home Assistant neu starten und das Dashboard neu laden.
 
 ## Inhaltsverzeichnis
 
@@ -39,7 +38,7 @@ Die Bilder zeigen die überarbeiteten Karten der Beta. Für diese Darstellung di
 3. [Karten konfigurieren](#-lovelace-card-beispiele)
 4. [Bilder: HA Standard](#-screenshots)
 5. [Funktionen](#-funktionen)
-6. [Automationen und Diagnose](#beta-automationen-und-diagnose)
+6. [Automationen und Diagnose](#automationen-und-diagnose)
 7. [Hilfe und FAQ](#-hilfe--tutorial)
 8. [Mitmachen](#-mitmachen)
 
@@ -240,9 +239,9 @@ Für diesen Dialog liegt ein Screenshot im dunklen Modus vor.
 
 ---
 
-## Beta: Automationen und Diagnose
+## Automationen und Diagnose
 
-In der Beta-Version verfügbar.
+
 
 ### Gezielte Änderungsmeldungen
 

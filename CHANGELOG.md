@@ -2,9 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2.7.0] - 2026-12-15
 
-### 2.7.0
+- Geräte werden über die aktuelle Home-Assistant-Schnittstelle für den jeweiligen Konfigurationseintrag ermittelt.
 
 - Sieben einstellbare Abrufintervalle, maximal drei gleichzeitige Plananfragen und erneuter Abruf fehlgeschlagener Tage nach fünf Minuten.
 - Lokaler Stundenplan für Neustarts ohne Verbindung. Manuelles Aktualisieren und Wochenwechsel erhalten verfügbare Daten. Der Datenstatus nennt den letzten Fehlertyp.
